@@ -271,18 +271,13 @@ class AddressGroup
     }
 
     /**
-     * Strip every kind of whitespace and invisible character (non-breaking
-     * space, zero-width space, BOM) from a house number. A house number never
-     * contains a space; letters belong in 'Toevoeging' and are left alone so
-     * the regex rule still rejects them.
+     * Strip every kind of whitespace and invisible character from a house
+     * number. Delegates to the lookup service, so the field and the lookup
+     * read the same number.
      */
     public static function normalizeHouseNumber(?string $value): ?string
     {
-        if ($value === null) {
-            return null;
-        }
-
-        return (string) preg_replace('/[\x{200B}-\x{200D}\x{2060}\x{FEFF}\p{Z}\s]+/u', '', $value);
+        return PostcodeLookupService::normalizeHouseNumber($value);
     }
 
     /**
@@ -378,10 +373,12 @@ class AddressGroup
         $country = self::normalizeCountry($get($prefix.'.country'));
 
         $postalCode = $get($prefix.'.postalCode');
-        $houseNumber = $get($prefix.'.houseNumber');
+        $houseNumber = (string) self::normalizeHouseNumber((string) $get($prefix.'.houseNumber'));
 
-        // Only lookup if both fields are filled
-        if (! $postalCode || ! $houseNumber) {
+        // Alleen zoeken als beide velden gevuld zijn. Niet met `!`: huisnummer
+        // "0" is falsy in PHP en werd zo stil overgeslagen, zonder melding en
+        // met de straat en plaats van het vorige huisnummer nog ingevuld.
+        if (blank($postalCode) || blank($houseNumber)) {
             return;
         }
 

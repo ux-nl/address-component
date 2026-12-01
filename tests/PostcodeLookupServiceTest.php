@@ -573,3 +573,17 @@ test('lookup finds a Dutch address for a postcode pasted with a non-breaking spa
 
     expect($result['street'])->toBe('Teststraat');
 });
+
+test('lookup finds a Dutch address for a house number pasted with a non-breaking space', function () {
+    // `(int) "\u{00A0}42"` is 0, en dat huisnummer bestaat nergens.
+    $mockLookup = Mockery::mock(ZipCodeLocationLookup::class);
+    $mockLookup->shouldReceive('lookup')
+        ->once()
+        ->with('1234AB', 42)
+        ->andReturn(['street' => 'Teststraat', 'city' => 'Amsterdam', 'lat' => 52.1, 'lng' => 4.1]);
+
+    $result = (new PostcodeLookupService($mockLookup))->lookup('1234AB', "\u{00A0}42\u{200B}");
+
+    expect($result['street'])->toBe('Teststraat')
+        ->and($result['houseNumber'])->toBe('42');
+});
