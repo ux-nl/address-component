@@ -41,6 +41,11 @@ class PostcodeLookupService
      */
     public function lookup(string $postalCode, string $houseNumber, string $country = 'NLD'): ?array
     {
+        // Vóór de (int)-cast hieronder: `(int) "\u{00A0}42"` is 0, en een
+        // huisnummer 0 bestaat niet, dus een geplakt nummer met een harde
+        // spatie zou nooit gevonden worden.
+        $houseNumber = (string) self::normalizeHouseNumber($houseNumber);
+
         if ($country !== 'NLD') {
             return $this->geocode((string) self::normalizePostalCode($postalCode, $country), $houseNumber, $country);
         }
@@ -205,6 +210,21 @@ class PostcodeLookupService
     public static function isCompleteDutchPostalCode(?string $value): bool
     {
         return (bool) preg_match('/^[1-9][0-9]{3} [A-Z]{2}$/', (string) self::normalizePostalCode($value));
+    }
+
+    /**
+     * Strip every kind of whitespace and invisible character (non-breaking
+     * space, zero-width space, BOM) from a house number. A house number never
+     * contains a space; letters belong in 'Toevoeging' and are left alone so
+     * the regex rule still rejects them.
+     */
+    public static function normalizeHouseNumber(?string $value): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        return (string) preg_replace('/[\x{200B}-\x{200D}\x{2060}\x{FEFF}\p{Z}\s]+/u', '', $value);
     }
 
     /**

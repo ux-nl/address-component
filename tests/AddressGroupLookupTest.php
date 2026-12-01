@@ -140,6 +140,23 @@ test('a known address after a failed lookup fills street and city', function () 
         ->assertSet('data.address.city', 'Amsterdam');
 });
 
+// Regressie (UAT): na een bestaand huisnummer gaf "0" geen melding en bleef de
+// straat staan. `! "0"` is true in PHP, dus de lookup werd stil overgeslagen.
+test('house number 0 is looked up instead of silently skipped', function () {
+    mockLookup(
+        lookupResult('Nassausingel', 'Nijmegen', '51.843', '5.858'),
+        null,
+    );
+
+    Livewire::test(AddressFormComponent::class)
+        ->set('data.address.postalCode', '6511EV')
+        ->set('data.address.houseNumber', '1')
+        ->assertSet('data.address.street', 'Nassausingel')
+        ->set('data.address.houseNumber', '0')
+        ->assertSet('data.address.street', null)
+        ->assertSet('data.address.city', null);
+});
+
 test('a failed lookup keeps a street and city the customer typed themselves', function () {
     mockLookup(
         lookupResult('Dam', 'Amsterdam', '52.373', '4.893'),
